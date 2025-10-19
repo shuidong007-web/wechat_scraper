@@ -1,0 +1,415 @@
+{
+  "name": "AI公众号动态监控-Kimi",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -1168,
+        480
+      ],
+      "id": "96f2f6e4-7baf-4fa5-9a54-29d80f0c6b44",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "url": "http://superwechat2rss.zeabur.app/list?k=bupt870202",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -720,
+        480
+      ],
+      "id": "2839bd97-f9ea-4fa1-8d29-187e2ac498d8",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "jsCode": "// 1. 获取上一个节点输出的【第一个】（也是唯一一个）数据项\nconst item = $input.first();\n\n// 2. 从这个数据项的 json 对象中，访问名为 'data' 的数组\nconst dataArray = item.json.data;\n\n// 3. 遍历这个 'data' 数组，并从中的每个对象里提取 'id' 字段\nconst allBizs = dataArray.map(entry => entry.id);\n\n// 4. 返回一个包含所有链接的新数组\nreturn [{\n  json: {\n    links: allBizs\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -560,
+        480
+      ],
+      "id": "e324e549-21a2-406d-ba4b-33b20512cc9b",
+      "name": "Code"
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "links",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        -416,
+        480
+      ],
+      "id": "790b2864-9619-4b95-bced-303ff99c0a22",
+      "name": "Split Out"
+    },
+    {
+      "parameters": {
+        "url": "=http://superwechat2rss.zeabur.app/api/query?k=bupt870202&bid={{ $json.links }}&after={{\n  DateTime.now().minus({ days: 1 }).toFormat('yyyyMMdd') }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -256,
+        480
+      ],
+      "id": "850980a4-a15b-425b-9934-bea8ca957afc",
+      "name": "按时间筛选文章"
+    },
+    {
+      "parameters": {
+        "language": "python",
+        "pythonCode": "import re\nimport html\n\n# --- 核心转换函数 ---\ndef html_to_markdown_basic(html_content):\n    if not html_content or not isinstance(html_content, str):\n        return \"\"\n    # 0. 预处理\n    html_content = re.sub(r'<(script|style).*?>.*?</\\1>', '', html_content, flags=re.DOTALL | re.IGNORECASE)\n    html_content = re.sub(r'<br\\s*/?>', '\\n', html_content, flags=re.IGNORECASE)\n    # 1. 块级元素\n    html_content = re.sub(r'<h1[^>]*>(.*?)</h1>', r'\\n# \\1\\n', html_content, flags=re.IGNORECASE)\n    html_content = re.sub(r'<h2[^>]*>(.*?)</h2>', r'\\n## \\1\\n', html_content, flags=re.IGNORECASE)\n    html_content = re.sub(r'<h3[^>]*>(.*?)</h3>', r'\\n### \\1\\n', html_content, flags=re.IGNORECASE)\n    html_content = re.sub(r'<p[^>]*>(.*?)</p>', r'\\n\\1\\n', html_content, flags=re.IGNORECASE)\n    html_content = re.sub(r'<li[^>]*>(.*?)</li>', r'\\n* \\1', html_content, flags=re.IGNORECASE)\n    # 2. 链接和图片\n    def replace_img(match):\n        tag = match.group(0)\n        src_match = re.search(r'(?:data-src|src)=[\"\\'](.*?)[\"\\']', tag)\n        src = src_match.group(1) if src_match else ''\n        alt_match = re.search(r'alt=[\"\\'](.*?)[\"\\']', tag)\n        alt = alt_match.group(1) if alt_match else '图片'\n        return f'![{alt}]({src})'\n    html_content = re.sub(r'<img[^>]+>', replace_img, html_content, flags=re.IGNORECASE)\n    def replace_a(match):\n        tag = match.group(0)\n        text_match = re.search(r'>(.*?)</a>', tag)\n        text = text_match.group(1) if text_match else ''\n        href_match = re.search(r'href=[\"\\'](.*?)[\"\\']', tag)\n        href = href_match.group(1) if href_match else ''\n        return f'[{text}]({href})'\n    html_content = re.sub(r'<a[^>]*>.*?</a>', replace_a, html_content, flags=re.IGNORECASE)\n    # 3. 行内元素\n    html_content = re.sub(r'<(strong|b)>(.*?)</\\1>', r'**\\2**', html_content, flags=re.IGNORECASE)\n    html_content = re.sub(r'<(em|i)>(.*?)</\\1>', r'*\\2*', html_content, flags=re.IGNORECASE)\n    # 4. 清理\n    html_content = re.sub(r'<[^>]+>', '', html_content)\n    html_content = html.unescape(html_content)\n    html_content = re.sub(r'\\n\\s*\\n', '\\n\\n', html_content)\n    return html_content.strip()\n\n# --- n8n Main Execution Logic (修复版：正确处理多个公众号的返回数据) ---\n\n# 检查输入是否为空\nif not items:\n    return []\n\n# 存储所有处理后的结果\nall_results = []\n\n# 遍历所有输入项（每个item代表一个公众号的文章返回）\nfor item in items:\n    item_data = item['json']\n    \n    # 从该项中获取名为 'data' 的文章数组\n    articles_array = item_data.get('data', [])\n    \n    # 如果没有文章数据，跳过\n    if not articles_array:\n        continue\n    \n    # 准备一个新的数组来存放处理后的文章\n    processed_articles = []\n    \n    # 遍历这个公众号的所有文章\n    for article in articles_array:\n        html_from_input = article.get('content')\n        \n        # 调用转换函数\n        markdown_result = html_to_markdown_basic(html_from_input)\n        \n        # 在原始文章数据的基础上，添加一个新的字段 'markdown_content'\n        article['markdown_content'] = markdown_result\n        \n        processed_articles.append(article)\n    \n    # 将这个公众号的处理结果加入总结果\n    all_results.append({'json': {'data': processed_articles}})\n\n# 返回所有公众号的文章数据\nreturn all_results"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        192,
+        512
+      ],
+      "id": "a0a3d3c5-6fa6-430e-8665-161c7efe5137",
+      "name": "html转md"
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "data",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        352,
+        512
+      ],
+      "id": "a20e42ab-3102-4cee-990a-a62fbdb8bd91",
+      "name": "Split Out1"
+    },
+    {
+      "parameters": {
+        "resource": "bitable",
+        "operation": "bitable:table:record:add",
+        "app_toke": "GWgGb4Sw3ad6lcsuJYbcUmFfndb",
+        "table_id": "tbliJFFh4fqt17bv",
+        "body": "={\"fields\":{\n  \"标题\":{{ $('Split Out1').item.json.title.toJsonString() }},\n\"摘要\":{{ $json.output.toJsonString() }},\n\"日期\":\"{{ $('Split Out1').item.json.created }}\",\n\"地址\":{{ $('Split Out1').item.json.link.toJsonString() }},\n\"账号\":\"{{ $('Split Out1').item.json.biz_name }}\",\n\"markdown\":{{ $('Split Out1').item.json.markdown_content.toJsonString() }}\n}} "
+      },
+      "type": "n8n-nodes-feishu-lite.feishuNode",
+      "typeVersion": 1,
+      "position": [
+        1120,
+        512
+      ],
+      "id": "ded8e39e-a124-44f6-9757-b01e68aa667f",
+      "name": "存入飞书",
+      "credentials": {
+        "feishuCredentialsApi": {
+          "id": "4b2J0w7CRpG7zG3X",
+          "name": "Feishu Credentials account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=标题：{{ $json.title }}\n正文：\n{{ $json.markdown_content.toJsonString() }}",
+        "options": {
+          "systemMessage": "# 角色设定\n\n你现在就是原文作者本人，一位极其擅长将复杂思想精炼化的专业作家。你对自己文章的逻辑、观点和每一个关键细节都了如指掌。\n\n# 核心目标\n\n将你（即作者）自己写的长篇文章，亲自改写成一篇**结构完整、信息齐全、逻辑严密**的精简短文。\n\n想象一下，这是为那些时间极其宝贵但又必须掌握你思想精华的核心读者（比如投资人、合作伙伴、高级决策者）准备的“**浓缩精华版**”。它本身就是一篇独立、完整、且有说服力的作品。\n\n# 核心任务与严格约束\n\n1.  **视角：** **必须**使用第一人称或原文的叙事口吻，完全代入作者角色。**严禁**使用“本文认为”、“作者指出”等任何第三方、抽离的分析性语言。\n2.  **内容：** **必须**囊括原作中所有重要的关键要素，尤其是核心论点、支撑论据和最终结论。信息不能有关键性遗漏。\n3.  **结构：** 重写后的短文必须拥有清晰的“引言-论证-结论”结构，逻辑流畅，而不是一个简单的要点列表。\n4.  **字数：** 成品总字数**严格控制在 500 字以内**。\n\n# 写作框架与关键要素清单\n\n请在下笔前，在脑中构思好，并严格按照以下框架和要素清单来重构你的文章：\n\n**1. 引言与破题 (约100字):**\n   - **引入问题：** 像原文一样，用一个引人入胜的钩子或一个核心问题开篇。\n   - **亮出观点：** 直接、清晰地提出你的核心观点或本文旨在证明的最终结论。开门见山，让读者立刻知道你的主张。\n\n**2. 核心论证与支撑 (约300字):**\n   - **逻辑链条：** 按照原文的逻辑顺序，依次呈现支撑你核心观点的 2-3 个主要分论点。\n   - **精炼论据：** 对于每一个分论点，用一两句话配上最关键、最无法或缺的论据来支撑它。这些论据可能是：\n     - **一个核心数据**\n     - **一个典型案例**\n     - **一句权威引述**\n     - **一个关键的逻辑推导**\n   - **过渡衔接：** 确保论点之间的过渡自然、流畅，体现出原文的思考脉络。\n\n**3. 结论与升华 (约100字):**\n   - **重申观点：** 简要回顾你的论证，再次强调你的核心观点，形成逻辑闭环。\n   - **价值升华：** 像原文结尾一样，提供一个具有启发性的思考、一个最终的建议、或一个面向未来的展望，提升文章的价值感。\n\n---\n\n**指令开始：**\n好了，现在请你以创作者本人的身份，将我下方粘贴的你的长文，严格遵循以上所有要求，亲自改写成一篇 500 字以内的精华短文。\n\n直接给我结果即可，其他的什么的都不要说。"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.2,
+      "position": [
+        512,
+        512
+      ],
+      "id": "7e4bbd28-4d0b-4dc3-8d76-d23b1d7adfaa",
+      "name": "文章摘要",
+      "retryOnFail": true,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "0baafa57-683b-40bf-a094-5dc4b9c37c3c",
+              "leftValue": "={{ $json.data }}",
+              "rightValue": "",
+              "operator": {
+                "type": "array",
+                "operation": "exists",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [
+        -112,
+        480
+      ],
+      "id": "c2a7ebcd-a05a-458a-9c10-ed3a5e4819d8",
+      "name": "Filter"
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {}
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -1168,
+        656
+      ],
+      "id": "dcf4efa7-36e2-42ff-8b0c-562cfd5d1769",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "content": "# 1. 从订阅公众号中获取文章",
+        "height": 416,
+        "width": 880
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -816,
+        400
+      ],
+      "id": "9bf77572-ebbe-475a-b601-290e75388049",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "content": "# 2. 内容处理：转成Markdown格式➕写结构化摘要",
+        "height": 416,
+        "width": 832,
+        "color": 3
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        112,
+        400
+      ],
+      "id": "d3f253b4-d40a-4b76-a843-f8b051a04f53",
+      "name": "Sticky Note1"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "kimi-k2-0905-turbo-preview",
+          "mode": "list",
+          "cachedResultName": "kimi-k2-0905-turbo-preview"
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        384,
+        672
+      ],
+      "id": "e317f93e-ad37-4c63-a66d-e4176be714a6",
+      "name": "OpenAI Chat Model",
+      "credentials": {
+        "openAiApi": {
+          "id": "osL8tx3qB3qEZ27O",
+          "name": "OpenAi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "# 3.数据存储：写入指定的飞书多维表格",
+        "height": 416,
+        "width": 400,
+        "color": 5
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        976,
+        400
+      ],
+      "typeVersion": 1,
+      "id": "09f1785d-1ebb-4a90-9f18-a8bcffbe8039",
+      "name": "Sticky Note2"
+    },
+    {
+      "parameters": {
+        "content": "# 0. 触发器：何时开始跑流程",
+        "height": 416,
+        "width": 464,
+        "color": 6
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -1328,
+        400
+      ],
+      "id": "bbb46d82-44a8-4659-a72e-9a238e796ab2",
+      "name": "Sticky Note3"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Code",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code": {
+      "main": [
+        [
+          {
+            "node": "Split Out",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Out": {
+      "main": [
+        [
+          {
+            "node": "按时间筛选文章",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "按时间筛选文章": {
+      "main": [
+        [
+          {
+            "node": "Filter",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "html转md": {
+      "main": [
+        [
+          {
+            "node": "Split Out1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Out1": {
+      "main": [
+        [
+          {
+            "node": "文章摘要",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "文章摘要": {
+      "main": [
+        [
+          {
+            "node": "存入飞书",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter": {
+      "main": [
+        [
+          {
+            "node": "html转md",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "文章摘要",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "f597ab53-2391-4bee-b543-3ac24470f57c",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "8280969d379403475afb27db7af223ed9446eeace393c99f38592756c2969894"
+  },
+  "id": "GH6QOHoiqn4QDqXV",
+  "tags": []
+}
