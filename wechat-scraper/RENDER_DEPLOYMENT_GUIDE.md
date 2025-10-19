@@ -1,13 +1,13 @@
-# 🚀 Zeabur部署指南 - 公众号文章抓取系统
+# 🚀 Render部署指南 - 公众号文章抓取系统
 
 ## 📋 部署概览
 
-本指南将帮助您在Zeabur平台上部署公众号文章自动抓取系统，实现完全自动化的文章监控。
+本指南将帮助您在Render平台上部署公众号文章自动抓取系统，实现完全自动化的文章监控。
 
 ## 🎯 部署架构
 
 ```
-GitHub仓库 → Zeabur平台 → 自动部署 → 在线服务
+GitHub仓库 → Render平台 → 自动部署 → 在线服务
      ↓
 扣子工作流 → HTTP API → 抓取服务 → 飞书表格
 ```
@@ -26,7 +26,7 @@ wechat-scraper/
 ├── requirements.txt    # Python依赖
 ├── Procfile           # 进程配置
 ├── runtime.txt        # Python版本
-├── zeabur.json       # Zeabur配置
+├── render.yaml        # Render配置
 └── README.md          # 说明文档
 ```
 
@@ -47,7 +47,7 @@ FEISHU_SOURCE_TABLE_ID=tblt4Eg2KU5eysM7
 FEISHU_ARTICLE_TABLE_ID=tblpNz5dRuSv6hCW
 
 # API密钥
-API_SECRET_KEY=zeabur-production-key-2024
+API_SECRET_KEY=render-production-key-2024
 
 # 其他配置
 MAX_ARTICLES_PER_ACCOUNT=10
@@ -62,7 +62,7 @@ LOG_LEVEL=INFO
 
 1. **登录GitHub**：https://github.com
 2. **创建新仓库**：
-   - 仓库名：`wechat-scraper`
+   - 仓库名：`wechat_scraper`
    - 设为公开（Public）
    - 添加README文件
 
@@ -70,30 +70,35 @@ LOG_LEVEL=INFO
    ```bash
    git init
    git add .
-   git commit -m "Initial commit: WeChat scraper system"
+   git commit -m "Initial commit: WeChat scraper system for Render deployment"
    git branch -M main
-   git remote add origin https://github.com/your-username/wechat-scraper.git
+   git remote add origin https://github.com/shuidong007-web/wechat_scraper.git
    git push -u origin main
    ```
 
-### 步骤2：注册Zeabur账号
+### 步骤2：注册Render账号
 
-1. **访问Zeabur**：https://zeabur.com
+1. **访问Render**：https://render.com
 2. **注册账号**：使用GitHub账号登录
-3. **连接GitHub**：授权Zeabur访问您的仓库
+3. **连接GitHub**：授权Render访问您的仓库
 
-### 步骤3：创建新项目
+### 步骤3：创建新Web服务
 
-1. **点击"New Project"**
-2. **选择"Deploy from GitHub"**
-3. **选择您的仓库**：`wechat-scraper`
-4. **点击"Deploy"**
+1. **点击"New +"**
+2. **选择"Web Service"**
+3. **连接GitHub仓库**：选择`wechat_scraper`
+4. **配置服务**：
+   - **Name**: `wechat-scraper`
+   - **Environment**: `Python 3`
+   - **Build Command**: `pip install -r requirements.txt`
+   - **Start Command**: `gunicorn app:app`
+   - **Port**: `10000`（Render自动设置）
 
 ### 步骤4：配置环境变量
 
-在Zeabur项目页面中：
+在Render服务设置中：
 
-1. **进入"Environment Variables"**
+1. **进入"Environment"标签**
 2. **添加以下变量**：
 
 | 变量名 | 值 | 说明 |
@@ -105,35 +110,31 @@ LOG_LEVEL=INFO
 | `FEISHU_APP_TOKEN` | MICYbKdV2atXOKs7KAocWTBSn2e | 飞书表格Token |
 | `FEISHU_SOURCE_TABLE_ID` | tblt4Eg2KU5eysM7 | 订阅源表格ID |
 | `FEISHU_ARTICLE_TABLE_ID` | tblpNz5dRuSv6hCW | 文章库表格ID |
-| `API_SECRET_KEY` | zeabur-production-key-2024 | API密钥 |
+| `API_SECRET_KEY` | render-production-key-2024 | API密钥 |
 | `MAX_ARTICLES_PER_ACCOUNT` | 10 | 每账号最大文章数 |
 | `REQUEST_TIMEOUT` | 30 | 请求超时时间 |
 | `RETRY_TIMES` | 3 | 重试次数 |
 | `LOG_LEVEL` | INFO | 日志级别 |
 
-### 步骤5：部署配置
+### 步骤5：部署服务
 
-1. **检查部署设置**：
-   - Framework: `Flask`
-   - Build Command: `pip install -r requirements.txt`
-   - Start Command: `python app.py`
-   - Port: `5000`
-
-2. **点击"Deploy"开始部署**
+1. **点击"Create Web Service"**
+2. **等待构建完成**（通常需要2-5分钟）
+3. **检查部署日志**
 
 ### 步骤6：获取部署URL
 
 部署完成后，您将获得：
-- **服务URL**：`https://your-project-name.zeabur.app`
-- **API地址**：`https://your-project-name.zeabur.app/api/scrape`
-- **健康检查**：`https://your-project-name.zeabur.app/health`
+- **服务URL**：`https://wechat-scraper.onrender.com`
+- **API地址**：`https://wechat-scraper.onrender.com/api/scrape`
+- **健康检查**：`https://wechat-scraper.onrender.com/health`
 
 ## 🧪 测试部署
 
 ### 1. 健康检查
 
 ```bash
-curl https://your-project-name.zeabur.app/health
+curl https://wechat-scraper.onrender.com/health
 ```
 
 **预期返回**：
@@ -148,20 +149,20 @@ curl https://your-project-name.zeabur.app/health
 ### 2. 检查Cookie
 
 ```bash
-curl https://your-project-name.zeabur.app/api/check-cookie
+curl https://wechat-scraper.onrender.com/api/check-cookie
 ```
 
 ### 3. 测试飞书连接
 
 ```bash
-curl https://your-project-name.zeabur.app/api/test-feishu
+curl https://wechat-scraper.onrender.com/api/test-feishu
 ```
 
 ### 4. 手动抓取测试
 
 ```bash
-curl -X POST https://your-project-name.zeabur.app/api/scrape \
-  -H "X-API-Secret: zeabur-production-key-2024" \
+curl -X POST https://wechat-scraper.onrender.com/api/scrape \
+  -H "X-API-Secret: render-production-key-2024" \
   -H "Content-Type: application/json"
 ```
 
@@ -176,12 +177,12 @@ curl -X POST https://your-project-name.zeabur.app/api/scrape \
 ### 2. 配置HTTP请求节点
 
 - **方法**：POST
-- **URL**：`https://your-project-name.zeabur.app/api/scrape`
+- **URL**：`https://wechat-scraper.onrender.com/api/scrape`
 - **Headers**：
   ```json
   {
     "Content-Type": "application/json",
-    "X-API-Secret": "zeabur-production-key-2024"
+    "X-API-Secret": "render-production-key-2024"
   }
   ```
 - **Body**：
@@ -220,8 +221,8 @@ curl -X POST https://your-project-name.zeabur.app/api/scrape \
 
 ### 1. 查看日志
 
-在Zeabur控制台中：
-1. 进入项目页面
+在Render控制台中：
+1. 进入服务页面
 2. 点击"Logs"标签
 3. 查看实时日志
 
@@ -264,7 +265,7 @@ curl -X POST https://your-project-name.zeabur.app/api/scrape \
 **排查步骤**：
 1. 检查API URL是否正确
 2. 确认API密钥是否匹配
-3. 查看Zeabur日志中的错误信息
+3. 查看Render日志中的错误信息
 
 ### 问题4：Cookie失效
 
@@ -273,14 +274,14 @@ curl -X POST https://your-project-name.zeabur.app/api/scrape \
 **解决步骤**：
 1. 重新登录微信公众号后台
 2. 获取新的Cookie和Token
-3. 在Zeabur中更新环境变量
+3. 在Render中更新环境变量
 4. 重启服务
 
 ## 💡 优化建议
 
 ### 1. 性能优化
 
-- **并发限制**：根据Zeabur资源限制调整并发数
+- **并发限制**：根据Render资源限制调整并发数
 - **缓存机制**：考虑添加Redis缓存
 - **请求频率**：避免过于频繁的API调用
 
@@ -301,14 +302,14 @@ curl -X POST https://your-project-name.zeabur.app/api/scrape \
 部署成功后，您的系统将：
 
 ✅ **自动运行**：每天00:00自动抓取文章  
-✅ **高可用性**：Zeabur提供稳定的云服务  
+✅ **高可用性**：Render提供稳定的云服务  
 ✅ **易于维护**：通过控制台管理服务  
-✅ **成本可控**：按需付费，成本透明  
+✅ **成本可控**：免费额度充足，成本透明  
 
 ## 📞 技术支持
 
 如遇问题，请检查：
-1. Zeabur控制台中的日志信息
+1. Render控制台中的日志信息
 2. 环境变量配置是否正确
 3. 网络连接是否正常
 4. 飞书表格权限是否正确
@@ -317,11 +318,10 @@ curl -X POST https://your-project-name.zeabur.app/api/scrape \
 
 当代码更新时：
 1. 推送代码到GitHub
-2. Zeabur会自动检测并重新部署
+2. Render会自动检测并重新部署
 3. 检查部署状态和日志
 4. 测试新功能是否正常
 
 ---
 
-**恭喜！您的公众号文章抓取系统已成功部署到Zeabur！** 🎉
-
+**恭喜！您的公众号文章抓取系统已成功部署到Render！** 🎉

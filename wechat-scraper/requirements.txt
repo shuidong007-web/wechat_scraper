@@ -6,4 +6,4 @@ selenium==4.15.0
 fake-useragent==1.4.0
 python-dotenv==1.0.0
 flask-limiter==3.5.0
-redis==5.0.1
+gunicorn==21.2.0

@@ -334,5 +334,9 @@ if __name__ == '__main__':
         logger.error('请检查 .env 文件或环境变量')
         exit(1)
     
+    # Render部署配置
+    port = int(os.environ.get('PORT', 5000))
+    debug = os.environ.get('FLASK_ENV') == 'development'
+    
     logger.info('启动公众号文章抓取服务...')
-    app.run(host='0.0.0.0', port=5000, debug=False)
+    app.run(host='0.0.0.0', port=port, debug=debug)

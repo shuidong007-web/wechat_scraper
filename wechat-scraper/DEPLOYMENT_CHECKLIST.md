@@ -1,4 +1,4 @@
-# ✅ Zeabur部署检查清单
+# ✅ Render部署检查清单
 
 ## 📋 部署前准备
 
@@ -9,7 +9,7 @@
 - [ ] `requirements.txt` - Python依赖
 - [ ] `Procfile` - 进程配置
 - [ ] `runtime.txt` - Python版本
-- [ ] `zeabur.json` - Zeabur配置
+- [ ] `render.yaml` - Render配置
 
 ### 环境变量准备
 - [ ] `WX_COOKIE` - 公众号Cookie
@@ -19,7 +19,7 @@
 - [ ] `FEISHU_APP_TOKEN` - 飞书表格Token
 - [ ] `FEISHU_SOURCE_TABLE_ID` - 订阅源表格ID
 - [ ] `FEISHU_ARTICLE_TABLE_ID` - 文章库表格ID
-- [ ] `API_SECRET_KEY` - API密钥
+- [ ] `API_SECRET_KEY` - API密钥 (render-production-key-2024)
 
 ## 🚀 部署步骤
 
@@ -28,17 +28,17 @@
 - [ ] 上传所有代码文件
 - [ ] 确保仓库为公开状态
 
-### Zeabur部署
-- [ ] 注册Zeabur账号
+### Render部署
+- [ ] 注册Render账号
 - [ ] 连接GitHub账号
-- [ ] 选择仓库进行部署
+- [ ] 创建Web服务
 - [ ] 配置所有环境变量
 - [ ] 启动部署
 
 ### 测试验证
-- [ ] 健康检查：`https://your-app.zeabur.app/health`
-- [ ] Cookie检查：`https://your-app.zeabur.app/api/check-cookie`
-- [ ] 飞书连接：`https://your-app.zeabur.app/api/test-feishu`
+- [ ] 健康检查：`https://wechat-scraper.onrender.com/health`
+- [ ] Cookie检查：`https://wechat-scraper.onrender.com/api/check-cookie`
+- [ ] 飞书连接：`https://wechat-scraper.onrender.com/api/test-feishu`
 - [ ] 手动抓取：POST到`/api/scrape`
 
 ## ⚙️ 扣子工作流配置
@@ -50,7 +50,7 @@
 
 ### HTTP请求配置
 - [ ] 方法：POST
-- [ ] URL：`https://your-app.zeabur.app/api/scrape`
+- [ ] URL：`https://wechat-scraper.onrender.com/api/scrape`
 - [ ] Headers：Content-Type和X-API-Secret
 - [ ] Body：JSON格式
 
